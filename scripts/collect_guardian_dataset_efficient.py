@@ -8,6 +8,7 @@ from pathlib import Path
 
 if __package__:
     from .clean_guardian_year import clean_year
+    from .clean_guardian_html import clean_guardian_html
     from .collect_guardian_weekly import STRATA_PER_YEAR, weekly_quotas, weekly_ranges
     from .export_guardian_dataset import export_dataset
     from .guardian_api import (
@@ -19,6 +20,7 @@ if __package__:
     )
 else:
     from clean_guardian_year import clean_year
+    from clean_guardian_html import clean_guardian_html
     from collect_guardian_weekly import STRATA_PER_YEAR, weekly_quotas, weekly_ranges
     from export_guardian_dataset import export_dataset
     from guardian_api import (
@@ -33,6 +35,17 @@ else:
 ALGORITHM_VERSION = "weekly-random-page-v1"
 PAGE_SIZE = 50
 DEFAULT_DAILY_REQUEST_LIMIT = 400
+
+
+def has_readable_text(article: dict) -> bool:
+    body = article.get("body")
+    if not isinstance(body, str):
+        return False
+    try:
+        clean_guardian_html(body)
+    except ValueError:
+        return False
+    return True
 
 
 def load_or_create_plan(
@@ -136,6 +149,9 @@ def read_checkpoint(path: Path, year: int, stratum: dict) -> dict:
         raise RuntimeError(f"Weekly checkpoint has invalid status: {path}")
     if checkpoint.get("saved_count") != len(checkpoint["articles"]):
         raise RuntimeError(f"Weekly checkpoint count does not match saved articles: {path}")
+    rejected_articles = checkpoint.setdefault("rejected_articles", [])
+    if not isinstance(rejected_articles, list):
+        raise RuntimeError(f"Weekly checkpoint has invalid rejected_articles: {path}")
     return checkpoint
 
 
@@ -172,6 +188,7 @@ def new_checkpoint(
         "candidate_pages": candidate_pages,
         "pages_attempted": [],
         "attempts": [],
+        "rejected_articles": [],
         "saved_count": 0,
         "shortfall": stratum["quota"],
         "sampling_seed": seed,
@@ -191,6 +208,40 @@ def collect_week(
 ) -> dict:
     if output_path.exists():
         checkpoint = read_checkpoint(output_path, year, stratum)
+        readable_articles = [
+            article for article in checkpoint["articles"] if has_readable_text(article)
+        ]
+        rejected_articles = [
+            article for article in checkpoint["articles"] if not has_readable_text(article)
+        ]
+        if rejected_articles:
+            checkpoint["rejected_articles"].extend(
+                {
+                    "id": article.get("id"),
+                    "reason": "no-readable-text",
+                }
+                for article in rejected_articles
+            )
+            checkpoint["articles"] = readable_articles
+            checkpoint["saved_count"] = len(readable_articles)
+            checkpoint["shortfall"] = max(
+                0, stratum["quota"] - checkpoint["saved_count"]
+            )
+            pages_exhausted = (
+                len(checkpoint["pages_attempted"])
+                == len(checkpoint["candidate_pages"])
+            )
+            checkpoint["status"] = (
+                "complete"
+                if checkpoint["shortfall"] == 0 or pages_exhausted
+                else "in_progress"
+            )
+            write_checkpoint(output_path, checkpoint)
+            for article in rejected_articles:
+                print(
+                    f"  week {stratum['week']:02d}: removing article "
+                    f"{article.get('id', 'unknown')} because its body has no readable text."
+                )
     else:
         checkpoint = new_checkpoint(client, year, stratum, seed)
         write_checkpoint(output_path, checkpoint)
@@ -223,9 +274,13 @@ def collect_week(
 
         candidates = []
         seen_on_page = set()
+        unreadable_text_candidates = 0
         for result in results:
             article = article_record(result)
             if article is None or not article.get("id"):
+                continue
+            if not has_readable_text(article):
+                unreadable_text_candidates += 1
                 continue
             if article["id"] in accepted_ids or article["id"] in seen_on_page:
                 continue
@@ -240,8 +295,9 @@ def collect_week(
                 "page": page,
                 "results_returned": len(results),
                 "full_text_candidates": len(candidates),
+                "unreadable_text_candidates": unreadable_text_candidates,
                 "selected_count": len(selected),
-                "outcome": "selected" if selected else "no-usable-full-text",
+                "outcome": "selected" if selected else "no-readable-full-text",
             }
         )
         checkpoint["articles"].extend(selected)

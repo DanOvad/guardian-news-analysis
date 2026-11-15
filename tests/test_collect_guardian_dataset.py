@@ -1,4 +1,5 @@
 import json
+import random
 import tempfile
 import unittest
 from datetime import date
@@ -22,10 +23,12 @@ class StubEfficientClient:
         total: int,
         body_available: bool = True,
         fail_on_call: int | None = None,
+        unreadable_pages: set[int] | None = None,
     ) -> None:
         self.total = total
         self.body_available = body_available
         self.fail_on_call = fail_on_call
+        self.unreadable_pages = unreadable_pages or set()
         self.calls: list[dict] = []
 
     def search(
@@ -53,8 +56,12 @@ class StubEfficientClient:
         results = []
         for rank in range(first_rank, min(first_rank + page_size, self.total + 1)):
             fields = {"wordcount": "4"}
-            if self.body_available:
+            if self.body_available and page not in self.unreadable_pages:
                 fields["body"] = f"<p>Article body {rank}</p>"
+            elif self.body_available:
+                fields["body"] = (
+                    '<figure><iframe src="https://example.test/document"></iframe></figure>'
+                )
             results.append(
                 {
                     "id": f"politics/story-{rank}",
@@ -141,6 +148,79 @@ class CollectGuardianDatasetTests(unittest.TestCase):
         self.assertEqual(checkpoint["algorithm"], ALGORITHM_VERSION)
         self.assertEqual(checkpoint["saved_count"], 2)
         self.assertEqual(len({article["id"] for article in checkpoint["articles"]}), 2)
+
+    def test_efficient_collector_skips_pages_with_only_unreadable_body_html(self) -> None:
+        seed = 3
+        pages = [1, 2]
+        random.Random(f"{seed}:1:pages").shuffle(pages)
+        client = StubEfficientClient(
+            total=100,
+            unreadable_pages={pages[0]},
+        )
+        stratum = {
+            "week": 1,
+            "from_date": date(2000, 1, 1),
+            "to_date": date(2000, 1, 7),
+            "quota": 1,
+        }
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "2000-week-01.json"
+            checkpoint = collect_efficient_week(
+                client=client,
+                year=2000,
+                stratum=stratum,
+                seed=seed,
+                output_path=path,
+                existing_ids=set(),
+            )
+
+        self.assertEqual(checkpoint["status"], "complete")
+        self.assertEqual(checkpoint["saved_count"], 1)
+        self.assertEqual(len(checkpoint["attempts"]), 2)
+        self.assertEqual(checkpoint["attempts"][0]["unreadable_text_candidates"], 50)
+        self.assertEqual(checkpoint["attempts"][0]["selected_count"], 0)
+
+    def test_efficient_collector_repairs_completed_checkpoint_with_unreadable_article(self) -> None:
+        stratum = {
+            "week": 1,
+            "from_date": date(2000, 1, 1),
+            "to_date": date(2000, 1, 7),
+            "quota": 2,
+        }
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "2000-week-01.json"
+            initial = collect_efficient_week(
+                client=StubEfficientClient(total=100),
+                year=2000,
+                stratum=stratum,
+                seed=4,
+                output_path=path,
+                existing_ids=set(),
+            )
+            rejected_id = initial["articles"][0]["id"]
+            initial["articles"][0]["body"] = (
+                '<figure><iframe src="https://example.test/document"></iframe></figure>'
+            )
+            path.write_text(json.dumps(initial), encoding="utf-8")
+
+            repaired = collect_efficient_week(
+                client=StubEfficientClient(total=100),
+                year=2000,
+                stratum=stratum,
+                seed=4,
+                output_path=path,
+                existing_ids=set(),
+            )
+
+        self.assertEqual(repaired["status"], "complete")
+        self.assertEqual(repaired["saved_count"], 2)
+        self.assertNotIn(rejected_id, {article["id"] for article in repaired["articles"]})
+        self.assertIn(
+            {"id": rejected_id, "reason": "no-readable-text"},
+            repaired["rejected_articles"],
+        )
 
     def test_efficient_collector_resumes_after_empty_full_text_page(self) -> None:
         stratum = {

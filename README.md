@@ -138,6 +138,42 @@ full-text articles, so the exporter does not invent analysis weights. Keep the
 strata table alongside analysis results; decide on weighting only after the
 sampling frame and full-text availability are validated.
 
+## Starting analysis in a notebook
+
+Open `notebooks/guardian_style_analysis.ipynb` in VS Code or Jupyter and run
+the cells from top to bottom. It prefers the efficient sample at
+`data/guardian-analysis-efficient/`, falling back to
+`data/guardian-analysis/` if the efficient article CSV is not present. It
+checks article coverage and data quality, calculates starter measures such as
+approximate sentence length, lexical diversity, and punctuation rates, and
+summarizes them by year. It also creates a sentence-level table with
+punctuation endings, length bands, quotation and pronoun tags,
+and a rough subordination-marker count, then compares their article-level
+shares over time. These sentence labels are heuristic and should be manually
+validated before interpretation. It does not combine the two alternative
+samples.
+
+Install the notebook's Python dependencies and spaCy's English model in the
+environment selected as the notebook kernel:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+```
+
+The notebook uses spaCy dependency parses to measure sentence length, part of
+speech mix, clauses, passive constructions, and dependency-tree structure. It
+then uses scikit-learn to cluster sentences by these syntactic features and
+compare cluster proportions, positions, diversity, and transitions by year.
+The clusters are unsupervised syntax groupings, **not** labels such as "main
+event", "opinion", or "attributed claim." Those discourse and epistemic labels
+need a written codebook and a manually labeled sample before a supervised
+classifier can be trained or evaluated.
+
+The notebook also retains simpler exploratory measures. Charts are displayed
+if `matplotlib` is installed. First-pass automated features should be checked
+against manually inspected sentences before drawing conclusions.
+
 ## Collecting the full dataset
 
 The current full-dataset collector is maintained for backwards compatibility.
@@ -150,8 +186,12 @@ python .\scripts\collect_guardian_dataset_efficient.py --seed 2000
 It keeps the same 52 weekly strata and saves one randomly ordered list of
 result pages per week. It requests up to 50 full-text results per page, then
 randomly selects the needed article or articles from that response before
-requesting another page. Completed page results are checkpointed, so it can
-resume after a daily API limit without repeating pages. Its data is kept
+requesting another page. It checks that each candidate body produces readable
+text before selecting it; pages containing only embeds or other non-text body
+HTML are skipped. Existing checkpoints are revalidated on resume, and any
+unreadable selected records are logged and replaced from untried pages where
+possible. Completed page results are checkpointed, so it can resume after a
+daily API limit without repeating pages. Its data is kept
 separate under `data/guardian-weekly-efficient/` and
 `data/guardian-weekly-efficient-cleaned/`; it refreshes CSVs in
 `data/guardian-analysis-efficient/`. Checkpoints record
@@ -187,6 +227,45 @@ The script also accepts `--start-year`, `--end-year`, and `--target` to select a
 smaller range. For example, `--start-year 2000 --end-year 2010 --seed 2000`
 collects the first decade first. Check each run's summary and exported tables
 before scaling further.
+
+## Script guide
+
+### Collecting articles
+
+- `scripts/guardian_pilot.py` makes a small, one-request test pull for a year
+  or date range. Use it to check Guardian coverage and full-text availability.
+- `scripts/collect_guardian_year.py` is the earlier monthly-sampling collector.
+  It distributes a year's target across 12 months and samples from result
+  pages. It was an early trial, not the current full-dataset method.
+- `scripts/collect_guardian_weekly.py` is the original weekly collector. It
+  divides a year into 52 date ranges, distributes the target across them, and
+  samples individual random result positions. If an article has no full text,
+  it tries another position.
+- `scripts/collect_guardian_dataset.py` is the original full-range
+  orchestrator. It runs the original weekly collector across years, manages
+  the daily request budget, cleans completed years, and refreshes the CSVs.
+- `scripts/collect_guardian_dataset_efficient.py` is the recommended
+  full-range collector. It uses the same weekly strata but fetches up to 50
+  results per page and samples the needed articles from each response. It
+  checkpoints progress so the same command can resume after the daily request
+  budget is reached, then cleans and exports completed years.
+
+### Cleaning and exporting
+
+- `scripts/clean_guardian_html.py` provides the shared HTML-to-text cleaner.
+  It removes markup and script/style content while preserving paragraph breaks.
+- `scripts/clean_guardian_year.py` cleans one year's raw weekly JSON
+  checkpoints into separate plain-text checkpoints. It leaves the raw files
+  unchanged.
+- `scripts/export_guardian_dataset.py` combines cleaned checkpoints into
+  `articles.csv` and `weekly_strata.csv`. It checks checkpoint completeness and
+  duplicate article IDs, and records the sampling algorithm in both tables.
+
+### Shared API utilities
+
+- `scripts/guardian_api.py` provides the shared Guardian API client,
+  request throttling, daily request counter, article-record formatting, and
+  checkpoint writing used by the collectors.
 
 ## Status
 
