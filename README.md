@@ -174,6 +174,64 @@ The notebook also retains simpler exploratory measures. Charts are displayed
 if `matplotlib` is installed. First-pass automated features should be checked
 against manually inspected sentences before drawing conclusions.
 
+## Profiling news discourse by sentence
+
+The project includes an independent TF-IDF/logistic-regression baseline
+inspired by Choubey et al.'s [ACL 2020 paper](https://aclanthology.org/2020.acl-main.478/).
+It uses the paper's released annotation labels but does not reproduce the
+authors' source code or neural model. The corpus archives and generated CSVs
+are kept locally under the Git-ignored `data/discourse-profiling/` directory.
+
+The corpus converter reads each article's sentence IDs and annotations from
+the `.txt` and `.ann` files and writes one CSV row per sentence. It preserves
+the nine original discourse labels: `NA`, `Main`, `Main_Consequence`,
+`Cause_Specific`, `Cause_General`, `Distant_Historical`,
+`Distant_Anecdotal`, `Distant_Evaluation`, and
+`Distant_Expectations_Consequences`. `Speech` is recorded separately as
+`is_speech`; the baseline trains this as an additional binary classifier.
+
+Convert the already downloaded train, validation, and test archives:
+
+```powershell
+python -m scripts.import_discourse_dataset `
+  --data-dir data\discourse-profiling `
+  --output-dir data\discourse-profiling\csv
+```
+
+Train only on the training split:
+
+```powershell
+python -m scripts.discourse_profiling train `
+  --input data\discourse-profiling\csv\train.csv `
+  --model outputs\discourse-profiling-model.joblib
+```
+
+Evaluate on validation while tuning, and reserve test evaluation for the final
+check:
+
+```powershell
+python -m scripts.discourse_profiling evaluate `
+  --input data\discourse-profiling\csv\validation.csv `
+  --model outputs\discourse-profiling-model.joblib
+```
+
+To classify articles in the Guardian export, use its `article_id`, `headline`,
+and `body_text` columns:
+
+```powershell
+python -m scripts.discourse_profiling predict `
+  --input data\guardian-analysis\articles.csv `
+  --model outputs\discourse-profiling-model.joblib `
+  --output outputs\discourse-predictions.csv
+```
+
+The prediction CSV contains one row per sentence, with predicted discourse
+label, confidence, and optional speech prediction. On the downloaded corpus,
+the current baseline scored 0.47 accuracy and 0.42 macro F1 on the untouched
+test split. These results are a baseline, not a reproduction of the paper's
+reported neural-model performance. Use only model files you trust when
+loading a saved model.
+
 ## Collecting the full dataset
 
 The current full-dataset collector is maintained for backwards compatibility.
