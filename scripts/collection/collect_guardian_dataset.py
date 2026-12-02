@@ -7,10 +7,10 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 if __package__:
-    from .clean_guardian_year import clean_year
-    from .clean_guardian_html import clean_guardian_html
+    from ..processing.clean_guardian_year import clean_year
+    from ..processing.clean_guardian_html import clean_guardian_html
+    from ..processing.export_guardian_dataset import export_dataset
     from .collect_guardian_weekly import STRATA_PER_YEAR, weekly_quotas, weekly_ranges
-    from .export_guardian_dataset import export_dataset
     from .guardian_api import (
         DailyRequestBudget,
         GuardianClient,
@@ -19,17 +19,17 @@ if __package__:
         write_checkpoint,
     )
 else:
-    from clean_guardian_year import clean_year
-    from clean_guardian_html import clean_guardian_html
-    from collect_guardian_weekly import STRATA_PER_YEAR, weekly_quotas, weekly_ranges
-    from export_guardian_dataset import export_dataset
-    from guardian_api import (
+    from scripts.collection.collect_guardian_weekly import STRATA_PER_YEAR, weekly_quotas, weekly_ranges
+    from scripts.collection.guardian_api import (
         DailyRequestBudget,
         GuardianClient,
         RequestBudgetExceeded,
         article_record,
         write_checkpoint,
     )
+    from scripts.processing.clean_guardian_html import clean_guardian_html
+    from scripts.processing.clean_guardian_year import clean_year
+    from scripts.processing.export_guardian_dataset import export_dataset
 
 
 ALGORITHM_VERSION = "weekly-random-page-v1"

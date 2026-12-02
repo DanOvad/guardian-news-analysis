@@ -5,10 +5,10 @@ from pathlib import Path
 
 if __package__:
     from .clean_guardian_html import CLEANER_VERSION, clean_guardian_html
-    from .guardian_api import write_checkpoint
+    from ..collection.guardian_api import write_checkpoint
 else:
     from clean_guardian_html import CLEANER_VERSION, clean_guardian_html
-    from guardian_api import write_checkpoint
+    from scripts.collection.guardian_api import write_checkpoint
 
 
 def clean_year(year: int, input_directory: Path, output_directory: Path) -> tuple[int, int]:

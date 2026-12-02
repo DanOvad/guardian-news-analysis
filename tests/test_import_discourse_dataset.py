@@ -4,7 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from scripts.import_discourse_dataset import convert_split
+from scripts.discourse.import_discourse_dataset import convert_split
 
 
 class ImportDiscourseDatasetTests(unittest.TestCase):

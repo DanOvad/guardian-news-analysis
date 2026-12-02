@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from scripts.export_guardian_dataset import export_dataset
+from scripts.processing.export_guardian_dataset import export_dataset
 
 
 class ExportGuardianDatasetTests(unittest.TestCase):

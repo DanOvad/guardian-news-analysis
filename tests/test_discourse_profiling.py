@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.discourse_profiling import (
+from scripts.discourse.discourse_profiling import (
     DISCOURSE_LABELS,
     evaluate_model,
     predict_articles,

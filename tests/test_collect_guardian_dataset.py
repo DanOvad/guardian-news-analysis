@@ -5,13 +5,11 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from scripts.collect_guardian_dataset_efficient import (
+from scripts.collection.collect_guardian_dataset import (
     ALGORITHM_VERSION,
     collect_week as collect_efficient_week,
 )
-from scripts.collect_guardian_dataset import is_year_complete, week_request_bound
-from scripts.collect_guardian_weekly import weekly_ranges
-from scripts.guardian_api import (
+from scripts.collection.guardian_api import (
     DailyRequestBudget,
     RequestBudgetExceeded,
 )
@@ -91,35 +89,6 @@ class CollectGuardianDatasetTests(unittest.TestCase):
 
             state = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(state["requests_used"], 2)
-
-    def test_week_request_bound_is_conservative(self) -> None:
-        self.assertEqual(week_request_bound(None, quota=2), 7)
-        checkpoint = {
-            "saved_count": 1,
-            "total_matches": 10,
-            "attempts": [{"rank": 1}, {"rank": 4}, {"rank": 8}],
-        }
-        self.assertEqual(week_request_bound(checkpoint, quota=2), 3)
-        self.assertEqual(week_request_bound(checkpoint, quota=1), 0)
-
-    def test_year_complete_requires_all_52_checkpoints(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            directory = Path(temporary_directory)
-            for week, start, end in weekly_ranges(2000):
-                checkpoint = {
-                    "year": 2000,
-                    "week": week,
-                    "saved_count": 0,
-                    "articles": [],
-                }
-                (directory / f"2000-week-{week:02d}.json").write_text(
-                    json.dumps(checkpoint),
-                    encoding="utf-8",
-                )
-
-            self.assertTrue(is_year_complete(2000, directory))
-            (directory / "2000-week-52.json").unlink()
-            self.assertFalse(is_year_complete(2000, directory))
 
     def test_efficient_collector_samples_multiple_articles_from_one_page(self) -> None:
         client = StubEfficientClient(total=123)

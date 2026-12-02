@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.clean_guardian_html import clean_guardian_html
+from scripts.processing.clean_guardian_html import clean_guardian_html
 
 
 class CleanGuardianHTMLTests(unittest.TestCase):
