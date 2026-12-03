@@ -240,13 +240,13 @@ def main() -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("data") / "guardian-weekly-cleaned",
+        default=Path("data") / "guardian" / "weekly" / "cleaned",
         help="Directory containing cleaned year folders.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data") / "guardian-analysis",
+        default=Path("data") / "guardian" / "analysis",
         help="Directory for the combined CSV tables.",
     )
     args = parser.parse_args()

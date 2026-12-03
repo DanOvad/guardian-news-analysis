@@ -410,13 +410,21 @@ def main() -> int:
         default=DEFAULT_DAILY_REQUEST_LIMIT,
         help=f"Tracked requests per UTC day (default: {DEFAULT_DAILY_REQUEST_LIMIT}).",
     )
-    parser.add_argument("--raw-root", type=Path, default=Path("data") / "guardian-weekly-efficient")
+    parser.add_argument(
+        "--raw-root",
+        type=Path,
+        default=Path("data") / "guardian" / "weekly" / "raw",
+    )
     parser.add_argument(
         "--clean-root",
         type=Path,
-        default=Path("data") / "guardian-weekly-efficient-cleaned",
+        default=Path("data") / "guardian" / "weekly" / "cleaned",
     )
-    parser.add_argument("--output", type=Path, default=Path("data") / "guardian-analysis-efficient")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data") / "guardian" / "analysis",
+    )
     args = parser.parse_args()
 
     if args.start_year < 2000 or args.end_year < args.start_year:
@@ -436,7 +444,7 @@ def main() -> int:
     raw_root = args.raw_root
     clean_root = args.clean_root
     output_directory = args.output
-    budget_path = Path("data") / "guardian-weekly" / ".request-budget.json"
+    budget_path = raw_root.parent / ".request-budget.json"
     try:
         raw_root.mkdir(parents=True, exist_ok=True)
         budget_path.parent.mkdir(parents=True, exist_ok=True)

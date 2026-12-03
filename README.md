@@ -24,13 +24,6 @@ Collection code lives in `scripts/collection/`:
 - `collect_guardian_dataset.py` is the canonical full-range collector.
 - `collect_guardian_weekly.py` provides shared 52-week strata and quotas.
 - `guardian_api.py` provides the API client and request budget.
-- `guardian_pilot.py` makes small exploratory API checks.
-
-Run a pilot:
-
-```powershell
-python -m scripts.collection.guardian_pilot --year 2025 --limit 5
-```
 
 Collect 2000–2025 by default:
 
@@ -38,10 +31,12 @@ Collect 2000–2025 by default:
 python -m scripts.collection.collect_guardian_dataset --seed 2000
 ```
 
-The collector checkpoints progress under `data/guardian-weekly-efficient/`.
-Completed checkpoints are cleaned under
-`data/guardian-weekly-efficient-cleaned/`, and CSV exports are refreshed under
-`data/guardian-analysis-efficient/`.
+The collector checkpoints progress under `data/guardian/weekly/raw/`.
+Completed checkpoints are cleaned under `data/guardian/weekly/cleaned/`, and
+CSV exports are refreshed under `data/guardian/analysis/`.
+The daily request counter is stored at
+`data/guardian/weekly/.request-budget.json`, beside the raw and cleaned
+directories, so weekly collection tools can share the same tracked usage.
 
 The collector pauses at the configured daily API budget and can be rerun safely.
 The free developer key's default tracked limit is 400 requests per UTC day.
@@ -58,20 +53,21 @@ Clean and export a year range:
 
 ```powershell
 python -m scripts.processing.clean_guardian_year --year 2000 `
-  --input data\guardian-weekly-efficient\2000 `
-  --output data\guardian-weekly-efficient-cleaned\2000
+  --input data\guardian\weekly\raw\2000 `
+  --output data\guardian\weekly\cleaned\2000
 python -m scripts.processing.export_guardian_dataset --years 2000 2001 `
-  --input data\guardian-weekly-efficient-cleaned `
-  --output data\guardian-analysis-efficient
+  --input data\guardian\weekly\cleaned `
+  --output data\guardian\analysis
 ```
 
 CSV is analysis-ready, but weekly JSON checkpoints remain the auditable source.
-The efficient and legacy rank-based samples must not be mixed.
+Archived rank-sampled data is a separate historical sample; do not combine it
+with the current dataset.
 
 ## Analysis
 
 Open `notebooks/guardian_style_analysis.ipynb`. It prefers
-`data/guardian-analysis-efficient/articles.csv` and, if present, the matching
+`data/guardian/analysis/articles.csv` and, if present, the matching
 weekly-strata table.
 
 The notebook calculates transparent text and spaCy syntax measures, then uses
@@ -104,7 +100,7 @@ python -m scripts.discourse.discourse_profiling evaluate `
   --model outputs\discourse-profiling-model.joblib
 
 python -m scripts.discourse.discourse_profiling predict `
-  --input data\guardian-analysis-efficient\articles.csv `
+  --input data\guardian\analysis\articles.csv `
   --model outputs\discourse-profiling-model.joblib `
   --output outputs\discourse-predictions.csv
 ```

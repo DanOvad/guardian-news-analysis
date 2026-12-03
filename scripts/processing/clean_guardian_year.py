@@ -88,16 +88,28 @@ def main() -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        help="Raw weekly checkpoint directory (default: data/guardian-weekly/<year>).",
+        help=(
+            "Raw weekly checkpoint directory "
+            "(default: data/guardian/weekly/raw/<year>)."
+        ),
     )
     parser.add_argument(
         "--output",
         type=Path,
-        help="Cleaned output directory (default: data/guardian-weekly-cleaned/<year>).",
+        help=(
+            "Cleaned output directory "
+            "(default: data/guardian/weekly/cleaned/<year>)."
+        ),
     )
     args = parser.parse_args()
-    input_directory = args.input or Path("data") / "guardian-weekly" / str(args.year)
-    output_directory = args.output or Path("data") / "guardian-weekly-cleaned" / str(args.year)
+    input_directory = (
+        args.input
+        or Path("data") / "guardian" / "weekly" / "raw" / str(args.year)
+    )
+    output_directory = (
+        args.output
+        or Path("data") / "guardian" / "weekly" / "cleaned" / str(args.year)
+    )
 
     try:
         checkpoints, articles = clean_year(
